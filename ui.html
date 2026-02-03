@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 16px;
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      height: 100%;
+    }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 400px;
+      padding: 12px;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 12px;
+      resize: vertical;
+      background: #f9f9f9;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #18a0fb;
+      background: #ffffff;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button.primary {
+      background: #18a0fb;
+      color: white;
+    }
+
+    button.primary:hover {
+      background: #0d8ce8;
+    }
+
+    button.secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    button.secondary:hover {
+      background: #e0e0e0;
+    }
+
+    .info-box {
+      padding: 12px;
+      background: #f0f7ff;
+      border-left: 3px solid #18a0fb;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #333;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    label {
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+      color: #666;
+    }
+
+    .loading.active {
+      display: block;
+    }
+
+    input[type="password"] {
+      width: 100%;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .error {
+      color: #d32f2f;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Zeroheight Prompt Creator</h1>
+    
+    <div class="info-box">
+      Select a component, component instance, or component set in Figma to generate a documentation prompt for Zeroheight's "Build with AI" feature.
+    </div>
+
+    <div class="section">
+      <div class="section-title">OpenAI API Key</div>
+      <input type="password" id="apiKeyInput" placeholder="sk-..." style="padding: 8px; border: 1px solid #e0e0e0; border-radius: 4px; font-size: 12px;" />
+      <button class="secondary" id="saveKeyButton" style="margin-top: 8px;">Save API Key</button>
+      <div id="keyStatus" style="font-size: 11px; color: #666; margin-top: 4px;"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Generated Prompt</div>
+      <textarea id="promptOutput" readonly placeholder="Select a component to generate prompt..."></textarea>
+    </div>
+
+    <div class="loading" id="loading">Enhancing with AI...</div>
+
+    <div class="button-group">
+      <button class="secondary" id="copyButton">Copy Prompt</button>
+      <button class="primary" id="enhanceButton">Enhance with AI</button>
+    </div>
+  </div>
+
+  <script>
+    const promptOutput = document.getElementById('promptOutput');
+    const copyButton = document.getElementById('copyButton');
+    const enhanceButton = document.getElementById('enhanceButton');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const saveKeyButton = document.getElementById('saveKeyButton');
+    const keyStatus = document.getElementById('keyStatus');
+    const loading = document.getElementById('loading');
+
+    // Load saved API key on startup
+    parent.postMessage({ pluginMessage: { type: 'get-api-key' } }, '*');
+
+    // Listen for component info from plugin code
+    window.onmessage = (event) => {
+      const msg = event.data.pluginMessage;
+      
+      if (msg.type === 'component-info') {
+        promptOutput.value = msg.prompt;
+        copyButton.disabled = false;
+        enhanceButton.disabled = false;
+      }
+      
+      if (msg.type === 'api-key-loaded') {
+        if (msg.key) {
+          apiKeyInput.value = msg.key;
+          apiKeyInput.defaultValue = msg.key;
+          keyStatus.textContent = '✓ API key saved';
+          keyStatus.style.color = '#4caf50';
+        } else {
+          keyStatus.textContent = 'No API key saved. Enter your OpenAI API key above.';
+          keyStatus.style.color = '#666';
+        }
+      }
+      
+      if (msg.type === 'api-key-saved') {
+        keyStatus.textContent = '✓ API key saved';
+        keyStatus.style.color = '#4caf50';
+      }
+      
+      if (msg.type === 'enhanced-prompt') {
+        promptOutput.value = msg.prompt;
+        loading.classList.remove('active');
+        enhanceButton.disabled = false;
+        keyStatus.textContent = '✓ Prompt enhanced successfully';
+        keyStatus.style.color = '#4caf50';
+      }
+      
+      if (msg.type === 'enhance-error') {
+        loading.classList.remove('active');
+        enhanceButton.disabled = false;
+        keyStatus.textContent = 'Error: ' + msg.error;
+        keyStatus.style.color = '#d32f2f';
+      }
+    };
+
+    copyButton.addEventListener('click', () => {
+      promptOutput.select();
+      document.execCommand('copy');
+      copyButton.textContent = 'Copied!';
+      setTimeout(() => {
+        copyButton.textContent = 'Copy Prompt';
+      }, 2000);
+    });
+
+    saveKeyButton.addEventListener('click', () => {
+      const key = apiKeyInput.value.trim();
+      if (key) {
+        parent.postMessage({
+          pluginMessage: {
+            type: 'save-api-key',
+            key: key
+          }
+        }, '*');
+      }
+    });
+
+    enhanceButton.addEventListener('click', () => {
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        keyStatus.textContent = 'Please enter your OpenAI API key first';
+        keyStatus.style.color = '#d32f2f';
+        return;
+      }
+      
+      // Save the key if it's different from what was loaded
+      if (key && key !== apiKeyInput.defaultValue) {
+        parent.postMessage({
+          pluginMessage: {
+            type: 'save-api-key',
+            key: key
+          }
+        }, '*');
+      }
+      
+      loading.classList.add('active');
+      enhanceButton.disabled = true;
+      keyStatus.textContent = 'Enhancing with AI...';
+      keyStatus.style.color = '#666';
+      
+      parent.postMessage({
+        pluginMessage: {
+          type: 'enhance-with-ai',
+          currentPrompt: promptOutput.value,
+          apiKey: key
+        }
+      }, '*');
+    });
+  </script>
+</body>
+</html>
